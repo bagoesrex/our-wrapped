@@ -46,3 +46,26 @@ test('Task 1: Project config, extracted JPEG images, self-hosted fonts, and inde
     );
   }
 });
+
+test('Task 2: Domain types, wrappedData without base64, and Web Audio synth engine', () => {
+  const typesFile = fs.readFileSync(path.resolve('src/types.ts'), 'utf8');
+  for (const symbol of ['PosterTheme', 'QuizAnswerKey', 'StatItem', 'QuizOption', 'HabitItem', 'AlbumMemory', 'ThemeSwatch']) {
+    assert.ok(typesFile.includes(symbol), `src/types.ts must export ${symbol}`);
+  }
+
+  const dataFile = fs.readFileSync(path.resolve('src/data/wrappedData.ts'), 'utf8');
+  assert.ok(!dataFile.includes('data:image/jpeg;base64'), 'wrappedData must not contain base64 images');
+  assert.ok(dataFile.includes('images/intro-bg.jpg'), 'wrappedData must reference images/intro-bg.jpg');
+  for (let i = 1; i <= 5; i++) {
+    assert.ok(dataFile.includes(`images/album-${i}.jpg`), `wrappedData must reference images/album-${i}.jpg`);
+  }
+  for (const symbol of ['TOTAL_SLIDES', 'WIPE_COLORS', 'STATS_ITEMS', 'QUIZ_OPTIONS', 'TOP_HABITS', 'ALBUM_MEMORIES', 'SPOTIFY_EMBED_URL', 'THEME_SWATCHES']) {
+    assert.ok(dataFile.includes(symbol), `wrappedData must export ${symbol}`);
+  }
+
+  const audioFile = fs.readFileSync(path.resolve('src/audio/soundEffects.ts'), 'utf8');
+  for (const fn of ['warmupAudio', 'playIntroDropSfx', 'playSlideSwipeSfx', 'playQuizPopSfx']) {
+    assert.ok(audioFile.includes(`export function ${fn}`), `soundEffects.ts must export ${fn}`);
+  }
+  assert.ok(audioFile.includes('AudioContext'), 'soundEffects.ts must use Web Audio API');
+});
