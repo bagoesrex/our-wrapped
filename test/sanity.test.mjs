@@ -69,3 +69,20 @@ test('Task 2: Domain types, wrappedData without base64, and Web Audio synth engi
   }
   assert.ok(audioFile.includes('AudioContext'), 'soundEffects.ts must use Web Audio API');
 });
+
+test('Task 3: Stylesheet uses self-hosted @font-face, accessibility rules, and prunes dead CSS', () => {
+  const css = fs.readFileSync(path.resolve('src/styles/wrapped.css'), 'utf8');
+  for (const fontFile of [
+    'caveat-latin.woff2',
+    'instrument-serif-latin.woff2',
+    'instrument-serif-italic-latin.woff2',
+    'jetbrains-mono-latin.woff2',
+    'plus-jakarta-sans-latin.woff2',
+  ]) {
+    assert.ok(css.includes(`/fonts/${fontFile}`), `wrapped.css must reference /fonts/${fontFile}`);
+  }
+  assert.ok(css.includes('touch-action: manipulation;'), 'touch-action: manipulation must be applied');
+  assert.ok(css.includes(':focus-visible'), 'wrapped.css must define :focus-visible styles');
+  assert.ok(css.includes('@media (prefers-reduced-motion: reduce)'), 'wrapped.css must honor prefers-reduced-motion');
+  assert.ok(!css.includes('.spotify-dock'), 'unused .spotify-dock CSS should be omitted');
+});
