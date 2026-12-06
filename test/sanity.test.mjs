@@ -318,3 +318,43 @@ test('Final fix 3: soundEffects guards throwing AudioContext and avoids scheduli
     }
   }
 });
+
+test('Mobile full-bleed viewport: #viewport-lock uses 100dvh and mobile stage fills tall 20:9 screens without top/bottom gaps', async () => {
+  const css = fs.readFileSync(path.resolve('src/styles/wrapped.css'), 'utf8');
+  const vpMatch = css.match(/#viewport-lock\s*\{([\s\S]*?)\}/);
+  assert.ok(vpMatch, '#viewport-lock CSS block must exist');
+  assert.ok(vpMatch[1].includes('100dvh'), '#viewport-lock must use height: 100dvh for mobile browser bars');
+  assert.ok(!vpMatch[1].includes('100vh'), '#viewport-lock must not use 100vh which pushes stage down on mobile Chrome');
+
+  const { computeStageLayout } = await import('../src/utils/stageLayout.ts');
+
+  // 20:9 Android phone with Chrome address bar visible (412 x 810)
+  const mobileBarVisible = computeStageLayout(412, 810);
+  assert.equal(mobileBarVisible.borderRadius, '0px');
+  assert.ok(Math.abs(mobileBarVisible.width * mobileBarVisible.scale - 412) < 0.01);
+  assert.ok(
+    Math.abs(mobileBarVisible.height * mobileBarVisible.scale - 810) < 0.01,
+    'Tall mobile viewport must scale stage height to fill full 810px without black bars',
+  );
+  assert.ok(mobileBarVisible.height > 840, 'Tall mobile stage height should expand beyond 840px');
+
+  // Same phone after Chrome address bar hides (412 x 870)
+  const mobileBarHidden = computeStageLayout(412, 870);
+  assert.ok(Math.abs(mobileBarHidden.height * mobileBarHidden.scale - 870) < 0.01);
+
+  // Shorter mobile viewport (375 x 600) keeps minimum 840px design height
+  const mobileShort = computeStageLayout(375, 600);
+  assert.equal(mobileShort.height, 840);
+  assert.equal(mobileShort.borderRadius, '0px');
+  assert.ok(Math.abs(mobileShort.height * mobileShort.scale - 600) < 0.01);
+
+  // Desktop viewport (1440 x 900) keeps fixed 460x840 rounded card frame
+  const desktop = computeStageLayout(1440, 900);
+  assert.equal(desktop.width, 460);
+  assert.equal(desktop.height, 840);
+  assert.equal(desktop.borderRadius, '28px');
+
+  const appSrc = fs.readFileSync(path.resolve('src/App.tsx'), 'utf8');
+  assert.ok(appSrc.includes('computeStageLayout'), 'App.tsx must use computeStageLayout');
+  assert.ok(appSrc.includes('stageEl.style.height'), 'App.tsx must apply computed height to #stage');
+});

@@ -23,6 +23,7 @@ import {
   WIPE_COLORS,
 } from './data/wrappedData';
 import type { PosterTheme, QuizAnswerKey } from './types';
+import { computeStageLayout } from './utils/stageLayout';
 
 const DESIGN_W = 460;
 const DESIGN_H = 840;
@@ -61,13 +62,10 @@ export default function App() {
       const vh = window.visualViewport
         ? window.visualViewport.height
         : window.innerHeight;
-      const pad = vw > 640 ? 24 : 0;
-      const scale = Math.max(
-        0.1,
-        Math.min((vw - pad) / DESIGN_W, (vh - pad) / DESIGN_H),
-      );
-      stageEl.style.transform = `scale(${scale.toFixed(6)})`;
-      stageEl.style.borderRadius = vw <= 500 ? '0px' : '28px';
+      const layout = computeStageLayout(vw, vh, DESIGN_W, DESIGN_H);
+      stageEl.style.height = `${layout.height.toFixed(2)}px`;
+      stageEl.style.transform = `scale(${layout.scale.toFixed(6)})`;
+      stageEl.style.borderRadius = layout.borderRadius;
     };
 
     updateStageScale();
