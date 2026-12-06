@@ -47,7 +47,7 @@ test('Task 1: Project config, extracted JPEG images, self-hosted fonts, and inde
   }
 });
 
-test('Task 2: Domain types, wrappedData without base64, and Web Audio synth engine', () => {
+test('Task 2: Domain types, wrappedData without base64, and Web Audio synth engine', async () => {
   const typesFile = fs.readFileSync(path.resolve('src/types.ts'), 'utf8');
   for (const symbol of ['PosterTheme', 'QuizAnswerKey', 'StatItem', 'QuizOption', 'HabitItem', 'AlbumMemory', 'ThemeSwatch']) {
     assert.ok(typesFile.includes(symbol), `src/types.ts must export ${symbol}`);
@@ -55,10 +55,17 @@ test('Task 2: Domain types, wrappedData without base64, and Web Audio synth engi
 
   const dataFile = fs.readFileSync(path.resolve('src/data/wrappedData.ts'), 'utf8');
   assert.ok(!dataFile.includes('data:image/jpeg;base64'), 'wrappedData must not contain base64 images');
-  assert.ok(dataFile.includes('images/intro-bg.jpg'), 'wrappedData must reference images/intro-bg.jpg');
-  for (let i = 1; i <= 5; i++) {
-    assert.ok(dataFile.includes(`images/album-${i}.jpg`), `wrappedData must reference images/album-${i}.jpg`);
+  assert.ok(!dataFile.includes('data:image/webp;base64'), 'wrappedData must not contain base64 webp images');
+
+  const { INTRO_BG_IMAGE, ALBUM_MEMORIES } = await import('../src/data/wrappedData.ts');
+  assert.equal(ALBUM_MEMORIES.length, 5, 'ALBUM_MEMORIES must contain 5 memories');
+  for (const relImage of [INTRO_BG_IMAGE, ...ALBUM_MEMORIES.map((m) => m.image)]) {
+    assert.ok(relImage.startsWith('images/'), `Referenced image "${relImage}" must live under images/`);
+    const publicImgPath = path.resolve('public', relImage);
+    assert.ok(fs.existsSync(publicImgPath), `public/${relImage} must exist`);
+    assert.ok(fs.statSync(publicImgPath).size > 1000, `public/${relImage} must not be empty`);
   }
+
   for (const symbol of ['TOTAL_SLIDES', 'WIPE_COLORS', 'STATS_ITEMS', 'QUIZ_OPTIONS', 'TOP_HABITS', 'ALBUM_MEMORIES', 'SPOTIFY_EMBED_URL', 'THEME_SWATCHES']) {
     assert.ok(dataFile.includes(symbol), `wrappedData must export ${symbol}`);
   }
@@ -129,7 +136,7 @@ function walkFiles(dir) {
   return results;
 }
 
-test('Task 5: Root App, bug fixes, zero base64 in src, and lightweight production dist bundle', () => {
+test('Task 5: Root App, bug fixes, zero base64 in src, and lightweight production dist bundle', async () => {
   const appPath = path.resolve('src/App.tsx');
   assert.ok(fs.existsSync(appPath), 'src/App.tsx must exist');
 
@@ -155,16 +162,11 @@ test('Task 5: Root App, bug fixes, zero base64 in src, and lightweight productio
   const distHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
   assert.ok(!distHtml.includes('fonts.googleapis.com'), 'dist/index.html must not reference Google Fonts CDN');
 
-  for (const img of [
-    'intro-bg.jpg',
-    'album-1.jpg',
-    'album-2.jpg',
-    'album-3.jpg',
-    'album-4.jpg',
-    'album-5.jpg',
-  ]) {
-    const distImg = path.join(distDir, 'images', img);
-    assert.ok(fs.existsSync(distImg), `dist/images/${img} must exist`);
+  const { INTRO_BG_IMAGE, ALBUM_MEMORIES } = await import('../src/data/wrappedData.ts');
+  const referencedImages = new Set([INTRO_BG_IMAGE, ...ALBUM_MEMORIES.map((m) => m.image)]);
+  for (const relImg of referencedImages) {
+    const distImg = path.join(distDir, relImg);
+    assert.ok(fs.existsSync(distImg), `dist/${relImg} must exist`);
   }
 
   for (const fontFile of [
