@@ -115,3 +115,88 @@ test('Task 4: Chrome, continuity, and 8 modular slide components exist with safe
   const slide7 = fs.readFileSync(path.resolve('src/components/slides/Slide7Poster.tsx'), 'utf8');
   assert.ok(slide7.includes('stopPropagation'), 'Slide7Poster screenshot button must call e.stopPropagation()');
 });
+
+function walkFiles(dir) {
+  const results = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkFiles(full));
+    } else {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+test('Task 5: Root App, bug fixes, zero base64 in src, and lightweight production dist bundle', () => {
+  const appPath = path.resolve('src/App.tsx');
+  assert.ok(fs.existsSync(appPath), 'src/App.tsx must exist');
+
+  const appSrc = fs.readFileSync(appPath, 'utf8');
+  assert.match(
+    appSrc,
+    /const\s*\[\s*soundEnabled\s*,\s*setSoundEnabled\s*\]\s*=\s*useState(?:<boolean>)?\(\s*true\s*\)/,
+    'src/App.tsx must initialize soundEnabled to true',
+  );
+  assert.ok(appSrc.includes('460') && appSrc.includes('840'), 'App must scale 460x840 stage');
+  assert.ok(appSrc.includes('--mx') && appSrc.includes('--my'), 'App must drive --mx and --my parallax');
+  assert.ok(appSrc.includes('ArrowRight') && appSrc.includes('ArrowLeft'), 'App must support keyboard ArrowLeft/ArrowRight navigation');
+
+  for (const file of walkFiles(path.resolve('src'))) {
+    const content = fs.readFileSync(file, 'utf8');
+    assert.ok(!content.includes('stopSoundtrack'), `${file} must not call undefined stopSoundtrack`);
+    assert.ok(!content.includes('data:image/jpeg;base64'), `${file} must not embed base64 JPEG data`);
+  }
+
+  const distDir = path.resolve('dist');
+  assert.ok(fs.existsSync(path.join(distDir, 'index.html')), 'dist/index.html must exist');
+
+  const distHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
+  assert.ok(!distHtml.includes('fonts.googleapis.com'), 'dist/index.html must not reference Google Fonts CDN');
+
+  for (const img of [
+    'intro-bg.jpg',
+    'album-1.jpg',
+    'album-2.jpg',
+    'album-3.jpg',
+    'album-4.jpg',
+    'album-5.jpg',
+  ]) {
+    const distImg = path.join(distDir, 'images', img);
+    assert.ok(fs.existsSync(distImg), `dist/images/${img} must exist`);
+  }
+
+  for (const fontFile of [
+    'caveat-latin.woff2',
+    'instrument-serif-latin.woff2',
+    'instrument-serif-italic-latin.woff2',
+    'jetbrains-mono-latin.woff2',
+    'plus-jakarta-sans-latin.woff2',
+  ]) {
+    const distFont = path.join(distDir, 'fonts', fontFile);
+    assert.ok(fs.existsSync(distFont), `dist/fonts/${fontFile} must exist`);
+  }
+
+  const assetsDir = path.join(distDir, 'assets');
+  assert.ok(fs.existsSync(assetsDir), 'dist/assets directory must exist');
+  const assetFiles = fs.readdirSync(assetsDir);
+  const jsFiles = assetFiles.filter((f) => f.endsWith('.js'));
+  const cssFiles = assetFiles.filter((f) => f.endsWith('.css'));
+  assert.ok(jsFiles.length > 0, 'dist/assets must contain at least one JS bundle');
+  assert.ok(cssFiles.length > 0, 'dist/assets must contain at least one CSS bundle');
+
+  const totalJsBytes = jsFiles.reduce(
+    (sum, f) => sum + fs.statSync(path.join(assetsDir, f)).size,
+    0,
+  );
+  assert.ok(
+    totalJsBytes < 300 * 1024,
+    `Production JS bundle must be < 300 KB, got ${(totalJsBytes / 1024).toFixed(1)} KB`,
+  );
+
+  for (const f of [...jsFiles, ...cssFiles]) {
+    const content = fs.readFileSync(path.join(assetsDir, f), 'utf8');
+    assert.ok(!content.includes('data:image/jpeg;base64'), `dist/assets/${f} must not contain base64 JPEG data`);
+  }
+});
