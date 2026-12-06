@@ -86,3 +86,32 @@ test('Task 3: Stylesheet uses self-hosted @font-face, accessibility rules, and p
   assert.ok(css.includes('@media (prefers-reduced-motion: reduce)'), 'wrapped.css must honor prefers-reduced-motion');
   assert.ok(!css.includes('.spotify-dock'), 'unused .spotify-dock CSS should be omitted');
 });
+
+test('Task 4: Chrome, continuity, and 8 modular slide components exist with safe patterns', () => {
+  const expectedComponents = [
+    'src/components/ContinuityLayer.tsx',
+    'src/components/StoryChrome.tsx',
+    'src/components/StoryNav.tsx',
+    'src/components/slides/Slide0Intro.tsx',
+    'src/components/slides/Slide1Stats.tsx',
+    'src/components/slides/Slide2Quiz.tsx',
+    'src/components/slides/Slide3Habits.tsx',
+    'src/components/slides/Slide4Album.tsx',
+    'src/components/slides/Slide5Soundtrack.tsx',
+    'src/components/slides/Slide6Letter.tsx',
+    'src/components/slides/Slide7Poster.tsx',
+  ];
+  for (const rel of expectedComponents) {
+    assert.ok(fs.existsSync(path.resolve(rel)), `${rel} must exist`);
+  }
+
+  const slide1 = fs.readFileSync(path.resolve('src/components/slides/Slide1Stats.tsx'), 'utf8');
+  assert.ok(slide1.includes('cancelAnimationFrame'), 'Slide1Stats must cancel animation frames on cleanup');
+  assert.ok(slide1.includes("toLocaleString('id-ID')"), 'Slide1Stats must format >=1000 with id-ID locale');
+
+  const slide4 = fs.readFileSync(path.resolve('src/components/slides/Slide4Album.tsx'), 'utf8');
+  assert.ok(slide4.includes('data-pos'), 'Slide4Album must compute data-pos for fanned cards');
+
+  const slide7 = fs.readFileSync(path.resolve('src/components/slides/Slide7Poster.tsx'), 'utf8');
+  assert.ok(slide7.includes('stopPropagation'), 'Slide7Poster screenshot button must call e.stopPropagation()');
+});
