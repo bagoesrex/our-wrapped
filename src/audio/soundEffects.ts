@@ -4,24 +4,57 @@ let audioCtx: AudioContext | null = null;
 
 const SLIDE_SWIPE_BASES = [330, 392, 440, 493.88, 523.25, 587.33, 440, 659.25];
 
-function ensureCtx(): AudioContext | null {
+function getOrCreateCtx(): AudioContext | null {
   if (!audioCtx && typeof window !== 'undefined') {
     const AudioContextClass =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext })
         .webkitAudioContext;
     if (AudioContextClass) {
-      audioCtx = new AudioContextClass();
+      try {
+        audioCtx = new AudioContextClass();
+      } catch {
+        return null;
+      }
     }
-  }
-  if (audioCtx && audioCtx.state === 'suspended') {
-    audioCtx.resume().catch(() => {});
   }
   return audioCtx;
 }
 
 export function warmupAudio(): void {
-  ensureCtx();
+  const ctx = getOrCreateCtx();
+  if (ctx && ctx.state === 'suspended') {
+    try {
+      void ctx.resume().catch(() => {});
+    } catch {
+      // Ignore audio resume errors on restricted browsers
+    }
+  }
+}
+
+function scheduleTone(
+  ctx: AudioContext,
+  freq: number,
+  dur: number,
+  type: OscillatorType,
+  vol: number,
+  delay: number,
+): void {
+  try {
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.01);
+  } catch {
+    // Ignore audio node scheduling errors on restricted browsers
+  }
 }
 
 function playTone(
@@ -33,19 +66,26 @@ function playTone(
   delay = 0,
 ): void {
   if (!enabled) return;
-  const ctx = ensureCtx();
+  const ctx = getOrCreateCtx();
   if (!ctx) return;
-  const t = ctx.currentTime + delay;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, t);
-  gain.gain.setValueAtTime(vol, t);
-  gain.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(t);
-  osc.stop(t + dur + 0.01);
+  if (ctx.state === 'suspended') {
+    try {
+      void ctx
+        .resume()
+        .then(() => {
+          if (ctx.state === 'running') {
+            scheduleTone(ctx, freq, dur, type, vol, delay);
+          }
+        })
+        .catch(() => {});
+    } catch {
+      // Ignore synchronous resume failures
+    }
+    return;
+  }
+  if (ctx.state === 'running') {
+    scheduleTone(ctx, freq, dur, type, vol, delay);
+  }
 }
 
 export function playIntroDropSfx(enabled: boolean): void {

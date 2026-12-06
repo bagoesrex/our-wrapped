@@ -200,3 +200,121 @@ test('Task 5: Root App, bug fixes, zero base64 in src, and lightweight productio
     assert.ok(!content.includes('data:image/jpeg;base64'), `dist/assets/${f} must not contain base64 JPEG data`);
   }
 });
+
+test('Final fix 1: prefers-reduced-motion overrides .slide.active .k-d1..k-d5 delays, .interactive-sticker, and .seg-fill', () => {
+  const css = fs.readFileSync(path.resolve('src/styles/wrapped.css'), 'utf8');
+  const mediaStart = css.indexOf('@media (prefers-reduced-motion: reduce)');
+  assert.ok(mediaStart !== -1, 'prefers-reduced-motion media query must exist');
+  const reducedBlock = css.slice(mediaStart);
+
+  for (const selector of [
+    '.slide.active .k-d1',
+    '.slide.active .k-d2',
+    '.slide.active .k-d3',
+    '.slide.active .k-d4',
+    '.slide.active .k-d5',
+    '.interactive-sticker',
+    '.seg-fill',
+  ]) {
+    assert.ok(
+      reducedBlock.includes(selector),
+      `prefers-reduced-motion block must explicitly include ${selector}`,
+    );
+  }
+});
+
+test('Final fix 2: screenshot mode ignores OS screenshot modifier keys and combos before exiting', () => {
+  const appSrc = fs.readFileSync(path.resolve('src/App.tsx'), 'utf8');
+  const ssBranchMatch = appSrc.match(/if\s*\(\s*screenshotMode\s*\)\s*\{([\s\S]*?)setScreenshotMode\(false\)/);
+  assert.ok(ssBranchMatch, 'App must handle screenshotMode in keydown');
+  const guardBeforeExit = ssBranchMatch[1];
+
+  for (const token of ['e.metaKey', 'e.ctrlKey', 'e.altKey', 'Shift', 'PrintScreen']) {
+    assert.ok(
+      guardBeforeExit.includes(token),
+      `screenshotMode keydown guard must ignore ${token} before exiting screenshot mode`,
+    );
+  }
+});
+
+test('Final fix 3: soundEffects guards throwing AudioContext and avoids scheduling on suspended/rejected AudioContext', async () => {
+  const mod = await import('../src/audio/soundEffects.ts');
+  const prevWindow = globalThis.window;
+
+  try {
+    // 1. Throwing AudioContext constructor must never throw out of audio helpers
+    globalThis.window = {
+      AudioContext: class ThrowingAudioContext {
+        constructor() {
+          throw new Error('SecurityError: AudioContext blocked');
+        }
+      },
+    };
+    assert.doesNotThrow(() => mod.warmupAudio());
+    assert.doesNotThrow(() => mod.playIntroDropSfx(true));
+    assert.doesNotThrow(() => mod.playSlideSwipeSfx(true, 1));
+    assert.doesNotThrow(() => mod.playQuizPopSfx(true));
+
+    // 2. Suspended AudioContext with rejected resume() must NOT schedule oscillators
+    let oscillatorCount = 0;
+    let shouldResolveResume = false;
+    class MockAudioContext {
+      constructor() {
+        this.state = 'suspended';
+        this.currentTime = 0;
+        this.destination = {};
+      }
+      resume() {
+        if (!shouldResolveResume) {
+          return Promise.reject(new Error('NotAllowedError'));
+        }
+        this.state = 'running';
+        return Promise.resolve();
+      }
+      createOscillator() {
+        oscillatorCount += 1;
+        return {
+          type: 'sine',
+          frequency: { setValueAtTime() {} },
+          connect() {},
+          start() {},
+          stop() {},
+        };
+      }
+      createGain() {
+        return {
+          gain: {
+            setValueAtTime() {},
+            exponentialRampToValueAtTime() {},
+          },
+          connect() {},
+        };
+      }
+    }
+
+    globalThis.window = { AudioContext: MockAudioContext };
+    mod.playQuizPopSfx(true);
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(
+      oscillatorCount,
+      0,
+      'Must not schedule oscillators when AudioContext stays suspended / resume rejects',
+    );
+
+    // 3. Once resume() resolves to running, playQuizPopSfx schedules its 2 oscillators
+    shouldResolveResume = true;
+    mod.playQuizPopSfx(true);
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(
+      oscillatorCount,
+      2,
+      'Must schedule 2 oscillators once AudioContext resumes to running',
+    );
+  } finally {
+    if (prevWindow === undefined) {
+      delete globalThis.window;
+    } else {
+      globalThis.window = prevWindow;
+    }
+  }
+});

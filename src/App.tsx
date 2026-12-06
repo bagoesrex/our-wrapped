@@ -103,6 +103,15 @@ export default function App() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (screenshotMode) {
+        if (
+          e.metaKey ||
+          e.ctrlKey ||
+          e.altKey ||
+          ['Shift', 'Control', 'Alt', 'Meta', 'PrintScreen'].includes(e.key)
+        ) {
+          return;
+        }
+        e.preventDefault();
         setScreenshotMode(false);
         return;
       }
