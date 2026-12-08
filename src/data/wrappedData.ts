@@ -8,7 +8,7 @@ import type {
 
 export const TOTAL_SLIDES = 8;
 
-export const INTRO_BG_IMAGE = 'images/intro-bg.jpg';
+export const INTRO_BG_IMAGE = 'images/intro-bg.webp';
 
 export const WIPE_COLORS: readonly string[] = [
   '#d2ff4d',

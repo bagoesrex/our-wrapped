@@ -9,20 +9,27 @@ test('Task 1: Project config, extracted JPEG images, self-hosted fonts, and inde
   assert.ok(pkg.dependencies?.['react-dom'], 'react-dom dependency required');
 
   const images = [
-    'intro-bg.jpg',
-    'album-1.jpg',
-    'album-2.jpg',
-    'album-3.jpg',
-    'album-4.jpg',
-    'album-5.jpg',
+    'intro-bg',
+    'album-1',
+    'album-2',
+    'album-3',
+    'album-4',
+    'album-5',
   ];
-  for (const img of images) {
-    const filePath = path.resolve('public/images', img);
-    assert.ok(fs.existsSync(filePath), `public/images/${img} must exist`);
-    const buf = fs.readFileSync(filePath);
-    assert.ok(buf.length > 1000, `public/images/${img} must not be empty`);
-    assert.equal(buf[0], 0xff, `public/images/${img} must be valid JPEG (0xFF)`);
-    assert.equal(buf[1], 0xd8, `public/images/${img} must be valid JPEG (0xD8)`);
+  for (const name of images) {
+    const jpgPath = path.resolve('public/images', `${name}.jpg`);
+    assert.ok(fs.existsSync(jpgPath), `public/images/${name}.jpg must exist`);
+    const jpgBuf = fs.readFileSync(jpgPath);
+    assert.ok(jpgBuf.length > 1000, `public/images/${name}.jpg must not be empty`);
+    assert.equal(jpgBuf[0], 0xff, `public/images/${name}.jpg must be valid JPEG (0xFF)`);
+    assert.equal(jpgBuf[1], 0xd8, `public/images/${name}.jpg must be valid JPEG (0xD8)`);
+
+    const webpPath = path.resolve('public/images', `${name}.webp`);
+    assert.ok(fs.existsSync(webpPath), `public/images/${name}.webp must exist`);
+    const webpBuf = fs.readFileSync(webpPath);
+    assert.ok(webpBuf.length > 1000, `public/images/${name}.webp must not be empty`);
+    assert.equal(webpBuf.subarray(0, 4).toString('ascii'), 'RIFF', `public/images/${name}.webp must have RIFF header`);
+    assert.equal(webpBuf.subarray(8, 12).toString('ascii'), 'WEBP', `public/images/${name}.webp must have WEBP signature`);
   }
 
   const fonts = [
@@ -58,6 +65,7 @@ test('Task 2: Domain types, wrappedData without base64, and Web Audio synth engi
   assert.ok(!dataFile.includes('data:image/webp;base64'), 'wrappedData must not contain base64 webp images');
 
   const { INTRO_BG_IMAGE, ALBUM_MEMORIES } = await import('../src/data/wrappedData.ts');
+  assert.equal(INTRO_BG_IMAGE, 'images/intro-bg.webp', 'INTRO_BG_IMAGE must use WebP');
   assert.equal(ALBUM_MEMORIES.length, 5, 'ALBUM_MEMORIES must contain 5 memories');
   for (const relImage of [INTRO_BG_IMAGE, ...ALBUM_MEMORIES.map((m) => m.image)]) {
     assert.ok(relImage.startsWith('images/'), `Referenced image "${relImage}" must live under images/`);
@@ -378,16 +386,16 @@ test('Initial paint stability: pre-paint stage scaling (useLayoutEffect), font-d
 
   const html = fs.readFileSync(path.resolve('index.html'), 'utf8');
   assert.ok(
-    html.includes('rel="preload"') && html.includes('as="image"') && html.includes('/images/intro-bg.jpg'),
-    'index.html must preload /images/intro-bg.jpg',
+    html.includes('rel="preload"') && html.includes('as="image"') && html.includes('/images/intro-bg.webp'),
+    'index.html must preload /images/intro-bg.webp',
   );
 
   const slide0 = fs.readFileSync(path.resolve('src/components/slides/Slide0Intro.tsx'), 'utf8');
   assert.ok(slide0.includes('fetchPriority="high"'), 'Slide0Intro background image must set fetchPriority="high"');
 
-  const introImgSize = fs.statSync(path.resolve('public/images/intro-bg.jpg')).size;
+  const introImgSize = fs.statSync(path.resolve('public/images/intro-bg.webp')).size;
   assert.ok(
     introImgSize < 200 * 1024,
-    `public/images/intro-bg.jpg should be compressed under 200 KB, got ${(introImgSize / 1024).toFixed(1)} KB`,
+    `public/images/intro-bg.webp should be compressed under 200 KB, got ${(introImgSize / 1024).toFixed(1)} KB`,
   );
 });
