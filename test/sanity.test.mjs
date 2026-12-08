@@ -360,3 +360,34 @@ test('Mobile full-bleed viewport: #viewport-lock uses 100dvh and mobile stage fi
   assert.ok(appSrc.includes('computeStageLayout'), 'App.tsx must use computeStageLayout');
   assert.ok(appSrc.includes('stageEl.style.height'), 'App.tsx must apply computed height to #stage');
 });
+
+test('Initial paint stability: pre-paint stage scaling (useLayoutEffect), font-display block, and intro-bg preload/size', () => {
+  const appSrc = fs.readFileSync(path.resolve('src/App.tsx'), 'utf8');
+  assert.match(
+    appSrc,
+    /useLayoutEffect\s*\(\s*\(\)\s*=>\s*\{[\s\S]*?updateStageScale\s*\(/,
+    'App.tsx must run updateStageScale inside useLayoutEffect so #stage scales before first paint',
+  );
+
+  const css = fs.readFileSync(path.resolve('src/styles/wrapped.css'), 'utf8');
+  const fontFaceCount = (css.match(/@font-face\s*\{/g) || []).length;
+  const blockCount = (css.match(/font-display:\s*block\s*;/g) || []).length;
+  assert.equal(fontFaceCount, 5, 'wrapped.css must define 5 @font-face rules');
+  assert.equal(blockCount, 5, 'All 5 self-hosted @font-face rules must use font-display: block');
+  assert.ok(!css.includes('font-display: swap'), 'wrapped.css must not use font-display: swap for self-hosted fonts');
+
+  const html = fs.readFileSync(path.resolve('index.html'), 'utf8');
+  assert.ok(
+    html.includes('rel="preload"') && html.includes('as="image"') && html.includes('/images/intro-bg.jpg'),
+    'index.html must preload /images/intro-bg.jpg',
+  );
+
+  const slide0 = fs.readFileSync(path.resolve('src/components/slides/Slide0Intro.tsx'), 'utf8');
+  assert.ok(slide0.includes('fetchPriority="high"'), 'Slide0Intro background image must set fetchPriority="high"');
+
+  const introImgSize = fs.statSync(path.resolve('public/images/intro-bg.jpg')).size;
+  assert.ok(
+    introImgSize < 200 * 1024,
+    `public/images/intro-bg.jpg should be compressed under 200 KB, got ${(introImgSize / 1024).toFixed(1)} KB`,
+  );
+});

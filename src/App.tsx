@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { PointerEvent } from 'react';
 import {
   playIntroDropSfx,
@@ -52,7 +58,7 @@ export default function App() {
     color: WIPE_COLORS[0] ?? '#d2ff4d',
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const updateStageScale = () => {
       const stageEl = stageRef.current;
       if (!stageEl) return;

@@ -67,7 +67,12 @@ export function Slide0Intro({
       aria-hidden={!isActive}
       inert={!isActive}
     >
-      <img className="s0-bg-img" src={INTRO_BG_IMAGE} alt="" />
+      <img
+        className="s0-bg-img"
+        src={INTRO_BG_IMAGE}
+        alt=""
+        fetchPriority="high"
+      />
       <div className="s0-vignette" />
 
       <div className="marquee-band intro-marquee-top" aria-hidden="true">
