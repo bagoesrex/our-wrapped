@@ -452,3 +452,56 @@ test('Slide 4 Album: continuity ring and star stay clear of polaroid album stage
     `Slide 4 .morph-star (${starX},${starY}) must not overlap polaroid album area`,
   );
 });
+
+test('Slide 5 Soundtrack: continuity ring and star stay clear of embed widget container', () => {
+  const css = fs.readFileSync(path.resolve('src/styles/wrapped.css'), 'utf8');
+
+  const ringMatch = css.match(/#stage\[data-scene="5"\]\s*\.morph-ring\s*\{([^}]+)\}/);
+  assert.ok(ringMatch, 'Slide 5 .morph-ring rule must exist');
+  const ringRule = ringMatch[1];
+
+  const widthMatch = ringRule.match(/width:\s*(\d+(?:\.\d+)?)px/);
+  const heightMatch = ringRule.match(/height:\s*(\d+(?:\.\d+)?)px/);
+  const ringPosMatch = ringRule.match(/translate\(\s*(-?\d+(?:\.\d+)?)px,\s*(-?\d+(?:\.\d+)?)px\s*\)/);
+  assert.ok(widthMatch && heightMatch && ringPosMatch, 'Slide 5 .morph-ring must define width, height, and translate(x, y)');
+
+  const ringW = Number(widthMatch[1]);
+  const ringH = Number(heightMatch[1]);
+  const ringX = Number(ringPosMatch[1]);
+  const ringY = Number(ringPosMatch[2]);
+
+  // Slide 5 title + soundtrack embed card span roughly x: 32..428, y: 205..695 across desktop and tall mobile.
+  const cardTop = 205;
+  const cardBottom = 695;
+  const cardLeft = 32;
+  const cardRight = 428;
+  const ringOverlapsCard =
+    ringX < cardRight &&
+    ringX + ringW > cardLeft &&
+    ringY < cardBottom &&
+    ringY + ringH > cardTop;
+  assert.equal(
+    ringOverlapsCard,
+    false,
+    `Slide 5 .morph-ring (${ringW}x${ringH} at ${ringX},${ringY}) must not overlap soundtrack widget container`,
+  );
+
+  const starMatch = css.match(/#stage\[data-scene="5"\]\s*\.morph-star\s*\{([^}]+)\}/);
+  assert.ok(starMatch, 'Slide 5 .morph-star rule must exist');
+  const starPosMatch = starMatch[1].match(/translate\(\s*(-?\d+(?:\.\d+)?)px,\s*(-?\d+(?:\.\d+)?)px\s*\)/);
+  assert.ok(starPosMatch, 'Slide 5 .morph-star must define translate(x, y)');
+
+  const starX = Number(starPosMatch[1]);
+  const starY = Number(starPosMatch[2]);
+  const starSize = 44;
+  const starOverlapsCard =
+    starX < cardRight &&
+    starX + starSize > cardLeft &&
+    starY < cardBottom &&
+    starY + starSize > cardTop;
+  assert.equal(
+    starOverlapsCard,
+    false,
+    `Slide 5 .morph-star (${starX},${starY}) must not overlap soundtrack widget container`,
+  );
+});
