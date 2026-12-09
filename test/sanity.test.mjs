@@ -399,3 +399,56 @@ test('Initial paint stability: pre-paint stage scaling (useLayoutEffect), font-d
     `public/images/intro-bg.webp should be compressed under 200 KB, got ${(introImgSize / 1024).toFixed(1)} KB`,
   );
 });
+
+test('Slide 4 Album: continuity ring and star stay clear of polaroid album stage', () => {
+  const css = fs.readFileSync(path.resolve('src/styles/wrapped.css'), 'utf8');
+
+  const ringMatch = css.match(/#stage\[data-scene="4"\]\s*\.morph-ring\s*\{([^}]+)\}/);
+  assert.ok(ringMatch, 'Slide 4 .morph-ring rule must exist');
+  const ringRule = ringMatch[1];
+
+  const widthMatch = ringRule.match(/width:\s*(\d+(?:\.\d+)?)px/);
+  const heightMatch = ringRule.match(/height:\s*(\d+(?:\.\d+)?)px/);
+  const ringPosMatch = ringRule.match(/translate\(\s*(-?\d+(?:\.\d+)?)px,\s*(-?\d+(?:\.\d+)?)px\s*\)/);
+  assert.ok(widthMatch && heightMatch && ringPosMatch, 'Slide 4 .morph-ring must define width, height, and translate(x, y)');
+
+  const ringW = Number(widthMatch[1]);
+  const ringH = Number(heightMatch[1]);
+  const ringX = Number(ringPosMatch[1]);
+  const ringY = Number(ringPosMatch[2]);
+
+  // Polaroid album stage sits around y: 230..485, x: 20..440 on the 460x840 stage.
+  const albumTop = 210;
+  const albumBottom = 490;
+  const albumLeft = 20;
+  const albumRight = 440;
+  const ringOverlapsAlbum =
+    ringX < albumRight &&
+    ringX + ringW > albumLeft &&
+    ringY < albumBottom &&
+    ringY + ringH > albumTop;
+  assert.equal(
+    ringOverlapsAlbum,
+    false,
+    `Slide 4 .morph-ring (${ringW}x${ringH} at ${ringX},${ringY}) must not overlap polaroid album area`,
+  );
+
+  const starMatch = css.match(/#stage\[data-scene="4"\]\s*\.morph-star\s*\{([^}]+)\}/);
+  assert.ok(starMatch, 'Slide 4 .morph-star rule must exist');
+  const starPosMatch = starMatch[1].match(/translate\(\s*(-?\d+(?:\.\d+)?)px,\s*(-?\d+(?:\.\d+)?)px\s*\)/);
+  assert.ok(starPosMatch, 'Slide 4 .morph-star must define translate(x, y)');
+
+  const starX = Number(starPosMatch[1]);
+  const starY = Number(starPosMatch[2]);
+  const starSize = 48;
+  const starOverlapsAlbum =
+    starX < albumRight &&
+    starX + starSize > albumLeft &&
+    starY < albumBottom &&
+    starY + starSize > albumTop;
+  assert.equal(
+    starOverlapsAlbum,
+    false,
+    `Slide 4 .morph-star (${starX},${starY}) must not overlap polaroid album area`,
+  );
+});
